@@ -9,11 +9,11 @@
 
 Name:		spip
 Version:	2.1.1
-Release:	4
+Release:	5
 Summary:	CMS tool for Internet
 License:	GPLv2+
 Group:		System/Servers
-URL:		https://www.spip.net/
+URL:		https://www.spip.net/fr_rubrique91.html
 Source0:	%{name}-v%{version}.zip
 Source1:	%{name}.logrotate.bz2
 Source2:	%{name}-apache.conf.bz2
