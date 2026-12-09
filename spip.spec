@@ -55,22 +55,46 @@ Alias /spip %{_var}/www/spip
 </Directory>
 EOF
 
+# A glob of the web root pulls these trees in, and listing them again for
+# the apache ownership then reports every child twice. Write one manifest.
+# clean_files removes VCS leftovers after %%install, so drop them first.
+WEB=%{buildroot}%{_var}/www/%{name}
+find "$WEB" \( -type f -o -type l \) \( \
+	-name '#*#' -o -name '*.orig' -o -name '*~' -o -name DEADJOE \
+	-o -name .cvsignore -o -name .gitignore -o -name '*.rej' \
+	-o -name '*.bak' -o -name '*.SUMS' -o -name TAGS \
+	-o -name .deps -o -name .P -o -name core \) -delete
+# %%dir keeps a directory from pulling its children in a second time.
+find "$WEB" -mindepth 1 \
+	\( -path "$WEB/IMG" -o -path "$WEB/IMG/*" \
+	   -o -path "$WEB/tmp" -o -path "$WEB/tmp/*" \
+	   -o -path "$WEB/local" -o -path "$WEB/local/*" \
+	   -o -path "$WEB/config" -o -path "$WEB/config/*" \) -prune \
+	-o -type d -print | sed "s|^%{buildroot}||" | sort | while read -r path; do
+		echo "%%dir $path"
+	done > %{_builddir}/%{name}.files
+find "$WEB" -mindepth 1 \
+	\( -path "$WEB/IMG" -o -path "$WEB/IMG/*" \
+	   -o -path "$WEB/tmp" -o -path "$WEB/tmp/*" \
+	   -o -path "$WEB/local" -o -path "$WEB/local/*" \
+	   -o -path "$WEB/config" -o -path "$WEB/config/*" \) -prune \
+	-o \( -type f -o -type l \) -print | sed "s|^%{buildroot}||" | sort \
+	>> %{_builddir}/%{name}.files
+for d in IMG tmp local config; do
+	find "$WEB/$d" -type d | sed "s|^%{buildroot}||" | sort | while read -r path; do
+		echo "%%dir %%attr(2775,root,apache) $path"
+	done
+	find "$WEB/$d" \( -type f -o -type l \) | sed "s|^%{buildroot}||" | sort | while read -r path; do
+		echo "%%attr(644,root,apache) $path"
+	done
+done >> %{_builddir}/%{name}.files
+
 %post
 %create_ghostfile /var/log/httpd/spip.log apache apache 640
 
-%files
+%files -f %{_builddir}/%{name}.files
 %doc CHANGELOG.md LICENSE README.md SECURITY.md
 %dir %{_var}/www/%{name}
-%{_var}/www/%{name}/.htaccess
-%{_var}/www/%{name}/*
-%exclude %{_var}/www/%{name}/IMG
-%exclude %{_var}/www/%{name}/tmp
-%exclude %{_var}/www/%{name}/local
-%exclude %{_var}/www/%{name}/config
-%attr(2775,root,apache) %{_var}/www/%{name}/IMG
-%attr(2775,root,apache) %{_var}/www/%{name}/tmp
-%attr(2775,root,apache) %{_var}/www/%{name}/local
-%attr(2775,root,apache) %{_var}/www/%{name}/config
 %config(noreplace) %{_webappconfdir}/%{name}.conf
 %config(noreplace) %{_sysconfdir}/logrotate.d/%{name}
 
