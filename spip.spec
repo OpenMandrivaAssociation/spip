@@ -1,83 +1,78 @@
-%define	Name	SPIP
-
-%if %{_use_internal_dependency_generator}
-%define __noautoreq 'pear(SourceMap.class.php)'
-%else
-%define _requires_exceptions pear(SourceMap.class.php)
-%endif
-
-
 Name:		spip
-Version:	2.1.1
-Release:	5
+Version:	4.4.33
+Release:	1
 Summary:	CMS tool for Internet
 License:	GPLv2+
 Group:		System/Servers
-URL:		https://www.spip.net/fr_rubrique91.html
-Source0:	%{name}-v%{version}.zip
-Source1:	%{name}.logrotate.bz2
-Source2:	%{name}-apache.conf.bz2
+URL:		https://www.spip.net/
+Source0:	https://files.spip.net/spip/archives/spip-v%{version}.zip
 BuildArch:	noarch
 
 %description
-SPIP is a publishing system developed by the minirezo to manage the site
-uZine. We provide it to anyone as a free software under GPL licence.
-Therefore, you can use it freely for your own site, be it personnal,
-co-operative, institutional or commercial.
+SPIP is a publishing system for collaborative websites.
+4.4.33 refreshes the private area, plugins-dist, and blocks PHP execution
+under IMG and local directories.
 
-To finish the installation, just go to http://localhost/spip/ecrire/
+To finish the installation, open http://localhost/spip/ecrire/
 
 %prep
-%setup -q 
-find . -name remove.txt -exec rm -f {} \;
-find . -type f -exec chmod 644 {} \;
-find . -name '*svn*' -exec rm -f {} \;
+%setup -q -c
+rm -f .gitattributes .gitignore phpcs.xml.dist remove.txt
+find . -type f -exec chmod 644 {} +
 
 %build
 :
 
 %install
-# install files
 install -d -m 755 %{buildroot}%{_var}/www/%{name}
-cp -pR * %{buildroot}%{_var}/www/%{name}
+cp -a * %{buildroot}%{_var}/www/%{name}/
+# 4.4 blocks PHP under IMG and local only once this file is named .htaccess.
+cp -a htaccess.txt %{buildroot}%{_var}/www/%{name}/.htaccess
 
-# logrotate
 install -d -m 755 %{buildroot}%{_sysconfdir}/logrotate.d
-bzcat %{SOURCE1} > %{buildroot}%{_sysconfdir}/logrotate.d/%{name}
+cat > %{buildroot}%{_sysconfdir}/logrotate.d/%{name} <<EOF
+/var/log/httpd/spip.log {
+    weekly
+    rotate 4
+    missingok
+    notifempty
+    compress
+    sharedscripts
+    postrotate
+        /bin/systemctl reload httpd.service > /dev/null 2>&1 || true
+    endscript
+}
+EOF
 
-# apache configuration
-install -d -m 755 %{buildroot}%{_sysconfdir}/httpd/conf/webapps.d
-bzcat %{SOURCE2} > %{buildroot}%{_sysconfdir}/httpd/conf/webapps.d/%{name}.conf
+install -d -m 755 %{buildroot}%{_webappconfdir}
+cat > %{buildroot}%{_webappconfdir}/%{name}.conf <<EOF
+Alias /spip %{_var}/www/spip
 
-%clean
-rm -rf %{buildroot}
+<Directory %{_var}/www/spip>
+    AllowOverride All
+    DirectoryIndex index.php
+    Require all granted
+</Directory>
+EOF
 
 %post
 %create_ghostfile /var/log/httpd/spip.log apache apache 640
 
-
 %files
-%defattr(-,root,root)
+%doc CHANGELOG.md LICENSE README.md SECURITY.md
 %dir %{_var}/www/%{name}
-%{_var}/www/%{name}/*.php
-#%{_var}/www/%{name}/*.htc
-%{_var}/www/%{name}/*.txt
-%{_var}/www/%{name}/*.gif
-%{_var}/www/%{name}/config
-%{_var}/www/%{name}/squelettes-dist
-%{_var}/www/%{name}/ecrire/*
-%{_var}/www/%{name}/local
-%{_var}/www/%{name}/tmp
-%{_var}/www/%{name}/prive
-%{_var}/www/%{name}/mutualisation/*
-%{_var}/www/%{name}/extensions/*
-%config(noreplace) %{_sysconfdir}/httpd/conf/webapps.d/%{name}.conf
-%dir %attr(775,root,apache) %{_var}/www/%{name}/IMG
-%dir %attr(775,root,apache) %{_var}/www/%{name}/ecrire
+%{_var}/www/%{name}/.htaccess
+%{_var}/www/%{name}/*
+%exclude %{_var}/www/%{name}/IMG
+%exclude %{_var}/www/%{name}/tmp
+%exclude %{_var}/www/%{name}/local
+%exclude %{_var}/www/%{name}/config
+%attr(2775,root,apache) %{_var}/www/%{name}/IMG
+%attr(2775,root,apache) %{_var}/www/%{name}/tmp
+%attr(2775,root,apache) %{_var}/www/%{name}/local
+%attr(2775,root,apache) %{_var}/www/%{name}/config
+%config(noreplace) %{_webappconfdir}/%{name}.conf
 %config(noreplace) %{_sysconfdir}/logrotate.d/%{name}
-
-
-
 
 %changelog
 * Mon May 23 2011 Sandro Cazzaniga <kharec@mandriva.org> 2.1.1-1mdv2011.0
